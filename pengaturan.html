@@ -255,21 +255,28 @@
                 + 'Repo: ' + (h.slug || '-') + '\n'
                 + 'Token: ' + (h.adaToken ? 'ada' : 'belum diisi') + '\n';
             h.langkah.forEach((l, i) => {
+                const ok = l.status >= 200 && l.status < 300;
                 const laju = l.sisaBatas
                     ? 'Sisa batas laju: ' + l.sisaBatas + ' / ' + (l.batas || '?')
                       + (l.tunggu ? ' (retry-after: ' + l.tunggu + ' dtk)' : '')
                     : 'Sisa batas laju: -';
+                /* Balasan sukses cukup diringkas "HTTP 200 — OK"; hanya teks
+                   penolakan (4xx/5xx) yang ditampilkan utuh. */
+                const keterangan = ok
+                    ? ' — OK'
+                    : (l.status >= 400 ? ' — ' + Store.labelJenis(l.jenis) : '');
                 html += '<div style="margin-bottom:12px;">' +
                     '<div><b>' + Util.esc(l.nama) + '</b> — HTTP <b>' + (l.status || 'gagal') + '</b>' +
-                    (l.status >= 400 ? ' • ' + Util.esc(Store.labelJenis(l.jenis)) : '') + '</div>' +
+                    Util.esc(keterangan) + '</div>' +
                     (l.sisaBatas
                         ? '<div style="font-size:12px;">' + Util.esc(laju) + '</div>'
                         : '') +
-                    '<pre style="' + gayaPre + '">' + Util.esc(l.pesan) + '</pre></div>';
+                    (ok ? '' : '<pre style="' + gayaPre + '">' + Util.esc(l.pesan) + '</pre>') +
+                    '</div>';
                 teks += '\n' + (i + 1) + '. ' + l.nama + ' — HTTP ' + (l.status || 'gagal')
-                    + (l.status >= 400 ? ' — ' + Store.labelJenis(l.jenis) : '') + '\n'
+                    + keterangan + '\n'
                     + laju + '\n'
-                    + 'Pesan asli:\n' + l.pesan + '\n';
+                    + (ok ? '' : 'Pesan asli:\n' + l.pesan + '\n');
             });
             if (h.izinTulis === false) {
                 html += '<div style="color:#b91c1c; font-weight:bold;">Kesimpulan: token TIDAK punya izin tulis — setel Permissions → Contents = Read and write.</div>';
