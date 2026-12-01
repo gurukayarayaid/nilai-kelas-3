@@ -143,11 +143,11 @@
     </div>
 </div>
 
-<script src="js/config.js?v=b69a401f2d"></script>
-<script src="js/util.js?v=b69a401f2d"></script>
-<script src="js/store.js?v=b69a401f2d"></script>
-<script src="js/auth.js?v=b69a401f2d"></script>
-<script src="js/header.js?v=b69a401f2d"></script>
+<script src="js/config.js?v=9daec603f3"></script>
+<script src="js/util.js?v=9daec603f3"></script>
+<script src="js/store.js?v=9daec603f3"></script>
+<script src="js/auth.js?v=9daec603f3"></script>
+<script src="js/header.js?v=9daec603f3"></script>
 <script>
     let db;
 
@@ -196,7 +196,8 @@
         const g = Store.galatTerakhir();
         if (!g) {
             teksSalin = '';
-            tampilGalat('<span style="color:#166534;">Belum ada penolakan dari GitHub yang tercatat.</span>');
+            tampilGalat('<span style="color:#166534;">Belum ada penolakan dari GitHub yang tercatat' +
+                ' (catatan ini otomatis hilang setelah pengiriman berikutnya berhasil).</span>');
             return;
         }
         const waktu = new Date(g.waktu).toLocaleString('id-ID');

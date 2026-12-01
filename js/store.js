@@ -321,6 +321,12 @@ const Store = (function () {
         } catch (e) { return null; }
     }
 
+    /* Catatan penolakan hanya berlaku sampai pengiriman berikutnya berhasil,
+       supaya panel Pengaturan tidak terus menampilkan pesan lama. */
+    function hapusGalat() {
+        try { localStorage.removeItem(LS_ERR); } catch (e) {}
+    }
+
     /* ---------- simpan ke GitHub ---------- */
     async function tulisGitHub() {
         const slug = repoSlug();
@@ -391,6 +397,7 @@ const Store = (function () {
         try {
             await tulisGitHub();
             cobaUlang = 0;
+            hapusGalat();
             dirty = false;
             try { localStorage.removeItem(LS_PENDING); } catch (e) {}
             setStatus('ok', 'Tersinkron ✓');
