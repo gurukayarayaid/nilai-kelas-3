@@ -371,6 +371,7 @@ const Store = (function () {
     const JEDA_SESI = 30000;
     let timerKirim = null;
     let cobaUlang = 0;
+    let janjiKirim = null;      /* kiriman yang sedang berjalan */
 
     function jadwalSimpan() {
         setStatus('busy', 'Tersimpan di perangkat — menunggu sesi selesai');
@@ -378,7 +379,7 @@ const Store = (function () {
         timerKirim = setTimeout(simpan, cfg().commitIdleMs || JEDA_SESI);
     }
 
-    async function simpan() {
+    async function kirimSekali() {
         clearTimeout(timerKirim);
         timerKirim = null;
 
@@ -436,6 +437,21 @@ const Store = (function () {
                 ' (pesan asli GitHub bisa dilihat di halaman Pengaturan)');
             return false;
         }
+    }
+
+    /* Satu kiriman pada satu waktu. Tombol "Selesai & Kirim", timer jeda,
+       pagehide, dan tab yang disembunyikan bisa memicu bersamaan; tanpa penjaga
+       ini GitHub menerima dua PUT dan lahir dua commit untuk data yang sama. */
+    function simpan() {
+        if (janjiKirim) return janjiKirim;
+        janjiKirim = kirimSekali().then(function (hasil) {
+            janjiKirim = null;
+            return hasil;
+        }, function (e) {
+            janjiKirim = null;
+            throw e;
+        });
+        return janjiKirim;
     }
 
     /* Kirim perubahan bila tab ditutup atau halaman ditinggalkan (usaha terakhir) */

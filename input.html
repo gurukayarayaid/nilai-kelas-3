@@ -26,6 +26,12 @@
     .input-box:focus { border-color: #007bff; outline: none; box-shadow: 0 0 8px rgba(0,123,255,0.25); }
     .info-saldo { background: #f8f9fa; padding: 10px; border-radius: 6px; font-size: 14px; text-align: center; margin-bottom: 15px; }
     .status-save { font-size: 12px; text-align: center; color: #28a745; height: 18px; font-weight: bold; }
+
+    .bar-kirim { max-width: 500px; margin: 0 auto 30px auto; text-align: center; }
+    .btn-kirim { background: #198754; color: #fff; border: none; padding: 13px 24px; border-radius: 6px; font-size: 16px; font-weight: bold; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.15); }
+    .btn-kirim:hover { background: #157347; }
+    .btn-kirim:disabled { background: #8fb3a3; cursor: progress; }
+    .ket-kirim { font-size: 12px; color: #495057; margin-top: 8px; line-height: 1.4; }
     .selesai-box { text-align: center; display: none; padding: 30px 10px; }
     @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 
@@ -74,11 +80,16 @@
 
 <div class="mode-cepat-container" id="kartuContainer"></div>
 
-<script src="js/config.js?v=9daec603f3"></script>
-<script src="js/util.js?v=9daec603f3"></script>
-<script src="js/store.js?v=9daec603f3"></script>
-<script src="js/auth.js?v=9daec603f3"></script>
-<script src="js/header.js?v=9daec603f3"></script>
+<div class="bar-kirim no-print">
+    <button type="button" class="btn-kirim" id="btnSelesaiKirim" onclick="selesaiDanKirim()">✅ Selesai &amp; Kirim</button>
+    <div class="ket-kirim" id="ketKirim">Nilai sudah tersimpan di perangkat ini. Tombol ini mengirim semuanya ke GitHub sekaligus (satu commit).</div>
+</div>
+
+<script src="js/config.js?v=3f4fc0a42f"></script>
+<script src="js/util.js?v=3f4fc0a42f"></script>
+<script src="js/store.js?v=3f4fc0a42f"></script>
+<script src="js/auth.js?v=3f4fc0a42f"></script>
+<script src="js/header.js?v=3f4fc0a42f"></script>
 <script>
     let db;
     let subject, semester, field;
@@ -239,6 +250,50 @@
             btnNext.addEventListener('click', () => simpanNilai(i, () => pindahKartu(i, i + 1)));
             btnPrev.addEventListener('click', () => pindahKartu(i, i - 1));
         });
+    }
+
+    /* Tombol "Selesai & Kirim": simpan nilai yang sedang terbuka (kalau belum
+       ditekan Enter), lalu dorong sekali ke GitHub. Ditekan berkali-kali tetap
+       satu commit karena Store menolak kiriman berbarengan. */
+    let sedangKirim = false;
+
+    async function selesaiDanKirim() {
+        if (sedangKirim) return;
+        const btn = document.getElementById('btnSelesaiKirim');
+        const ket = document.getElementById('ketKirim');
+
+        const aktif = document.getElementById('input-' + indexAktif);
+        if (aktif && indexAktif < daftarMurid().length) {
+            const id = +aktif.getAttribute('data-id');
+            const nilai = aktif.value === '' ? 0 : Math.max(0, Math.min(100, parseFloat(aktif.value) || 0));
+            const g = Util.nilai(db, id, subject, semester);
+            if (!g || +g[field] !== nilai) {
+                Store.ubah(d => Util.setNilai(d, id, subject, semester, field, nilai));
+            }
+        }
+
+        sedangKirim = true;
+        btn.disabled = true;
+        ket.style.color = '#856404';
+        ket.textContent = 'Mengirim ke GitHub...';
+
+        let hasil = false;
+        try { hasil = await Store.simpanPaksa(); } catch (e) { hasil = false; }
+        /* Kiriman yang sedang berjalan tadi mungkin dibangun sebelum nilai
+           terakhir disimpan; kalau masih tertunda, dorong sekali lagi. */
+        if (hasil && Store.adaTertunda()) {
+            try { hasil = await Store.simpanPaksa(); } catch (e) { hasil = false; }
+        }
+
+        sedangKirim = false;
+        btn.disabled = false;
+        if (hasil) {
+            ket.style.color = '#28a745';
+            ket.textContent = '✓ Terkirim ke GitHub — murid bisa melihat nilai ini.';
+        } else {
+            ket.style.color = '#e53e3e';
+            ket.textContent = '✗ Gagal mengirim. Nilai tetap aman di perangkat ini; lihat Pengaturan untuk pesan asli GitHub.';
+        }
     }
 
     /* Perbarui nilai di kartu bila ada data baru dari server (tanpa mengganggu yang sedang diketik) */
