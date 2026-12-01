@@ -21,6 +21,7 @@
     .checkbox-group { display: flex; align-items: center; gap: 10px; background: #f8fafc; padding: 15px; border-radius: 8px; border: 1px solid #cbd5e1; margin-bottom: 15px; font-weight: bold; color: #1e3a8a; }
     .btn-save { padding: 10px 20px; background: #1e3a8a; color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 15px; width: 100%; margin-top: 15px; }
     .btn-save:hover { background: #172554; }
+    .btn:disabled { opacity: .45; cursor: not-allowed; filter: none; }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
     .preview-img { max-height: 55px; display: block; margin-top: 5px; border: 1px solid #cbd5e1; padding: 3px; background: #fff; border-radius: 4px; }
     .panduan { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 18px 22px; font-size: 13.5px; line-height: 1.7; color: #334155; }
@@ -66,7 +67,7 @@
         <button type="button" class="btn btn-primary" onclick="simpanToken()">💾 Simpan Token</button>
         <button type="button" class="btn btn-success" onclick="ujiKoneksi()">🔍 Uji Koneksi</button>
         <button type="button" class="btn btn-warning" onclick="Store.tarik(false);">🔄 Tarik Data Sekarang</button>
-        <button type="button" class="btn btn-success" onclick="kirimSekarang()">🚀 Kirim Sekarang</button>
+        <button type="button" class="btn btn-success" id="btnKirimSekarang" onclick="kirimSekarang()" title="Tidak ada perubahan yang menunggu dikirim">🚀 Kirim Sekarang</button>
         <button type="button" class="btn btn-danger" onclick="hapusToken()">Hapus Token</button>
     </div>
 
@@ -185,6 +186,19 @@
         document.getElementById('inputToken').value = Store.token();
         document.getElementById('inputRepo').value = Store.repoOverride();
         renderGalatTerakhir();
+        aturTombolKirim();
+    }
+
+    /* Tombol "Kirim Sekarang" hanya bisa ditekan bila memang ada perubahan yang
+       menunggu — supaya tidak diklik sia-sia saat semuanya sudah terkirim. */
+    function aturTombolKirim() {
+        const b = document.getElementById('btnKirimSekarang');
+        if (!b) return;
+        const tertunda = Store.adaTertunda();
+        b.disabled = !tertunda;
+        b.title = tertunda
+            ? 'Kirim perubahan yang menunggu ke GitHub sekarang'
+            : 'Tidak ada perubahan yang menunggu dikirim';
     }
 
     /* ---------- diagnosa pesan GitHub ---------- */
@@ -421,6 +435,7 @@
         notif(ok ? 'ok' : 'err',
             ok ? 'Data berhasil dikirim ke GitHub.'
                : 'Gagal mengirim — lihat kotak "Pesan asli dari GitHub" di bawah.');
+        aturTombolKirim();
         bandingData();
     }
 
@@ -479,6 +494,10 @@
 
         Store.onRemote(d => { db = d; isiForm(); });
         Store.mulaiPolling();
+        /* Penjaga status tombol: pengiriman otomatis (timer 30 dtk / tab
+           ditutup) bisa menghapus penanda "tertunda" tanpa menggambar ulang
+           formulir, jadi tombolnya disegarkan berkala. */
+        setInterval(aturTombolKirim, 2000);
     })();
 </script>
 </div>
