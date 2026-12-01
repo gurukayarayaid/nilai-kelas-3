@@ -19,7 +19,7 @@ const Store = (function () {
     let db = null;
     let dirty = false;
     let timerPoll = null;
-    let cbStatus = null;
+    let cbStatus = [];
     let cbRemote = null;
     let cbSimpan = [];
     let lastRemoteKey = '';
@@ -86,7 +86,13 @@ const Store = (function () {
     }
 
     /* ---------- status ---------- */
-    function setStatus(tipe, teks) { if (cbStatus) cbStatus(tipe, teks); }
+    /* Beberapa bagian halaman boleh mendengarkan status sekaligus (header,
+       halaman, dan tombol kirim), jadi pendengarnya disimpan sebagai daftar. */
+    function setStatus(tipe, teks) {
+        cbStatus.forEach(function (fn) {
+            try { fn(tipe, teks); } catch (e) { console.error(e); }
+        });
+    }
 
     /* ---------- data ---------- */
     function dbKosong() {
@@ -637,7 +643,7 @@ const Store = (function () {
             try { return localStorage.getItem(LS_PENDING) === '1'; } catch (e) { return false; }
         },
 
-        onStatus(cb) { cbStatus = cb; },
+        onStatus(cb) { cbStatus.push(cb); },
         onRemote(cb) { cbRemote = cb; },
         onSimpan(cb) { cbSimpan.push(cb); },
 
