@@ -301,6 +301,15 @@ const Store = (function () {
         return true;
     }
 
+    /* Setiap simpanan = satu commit baru di GitHub. Kalau guru menekan Enter
+       cepat-cepat, commit datang tiap beberapa detik dan GitHub membalas 403
+       (batas laju). Jadi jarak antar commit diberi jeda minimal; perubahan
+       tetap tersimpan di perangkat saat itu juga dan dikirim menyusul. */
+    const JEDA_COMMIT = 10000;
+    let waktuKirimTerakhir = 0;
+    let timerKirim = null;
+    let cobaUlang = 0;
+
     function jadwalSimpan() {
         clearTimeout(timerSimpan);
         timerSimpan = setTimeout(simpan, cfg().saveMs || 700);
@@ -309,6 +318,9 @@ const Store = (function () {
     async function simpan() {
         clearTimeout(timerSimpan);
         timerSimpan = null;
+        clearTimeout(timerKirim);
+        timerKirim = null;
+
         db.updatedAt = Date.now();
         saveLocal(db);
         dirty = true;
@@ -320,8 +332,18 @@ const Store = (function () {
             umumkanSimpan(false, 'Belum terkirim ke GitHub — isi token di Pengaturan');
             return false;
         }
+
+        const jeda = (cfg().minCommitMs || JEDA_COMMIT) - (Date.now() - waktuKirimTerakhir);
+        if (jeda > 0) {
+            setStatus('busy', 'Menunggu giliran simpan (' + Math.ceil(jeda / 1000) + ' dtk)...');
+            timerKirim = setTimeout(simpan, jeda);
+            return false;
+        }
+
         try {
             await tulisGitHub();
+            waktuKirimTerakhir = Date.now();
+            cobaUlang = 0;
             dirty = false;
             try { localStorage.removeItem(LS_PENDING); } catch (e) {}
             setStatus('ok', 'Tersinkron ✓');
@@ -330,8 +352,24 @@ const Store = (function () {
             return true;
         } catch (e) {
             dirty = false;
-            setStatus('err', 'Gagal simpan: ' + e.message);
-            umumkanSimpan(false, 'Gagal kirim: ' + e.message);
+            const pesan = String((e && e.message) || e);
+
+            /* 403/429/5xx umumnya sementara (batas laju GitHub). Coba lagi
+               otomatis dengan jeda makin panjang; data tetap aman di
+               localStorage dan penanda "belum terkirim" tidak dilepas. */
+            if (/GitHub (403|429|5[0-9][0-9])/.test(pesan) && cobaUlang < 4) {
+                cobaUlang++;
+                const tunda = 15000 * cobaUlang;
+                setStatus('busy', 'GitHub menolak sementara — dicoba lagi dalam ' + (tunda / 1000) + ' dtk');
+                timerKirim = setTimeout(simpan, tunda);
+                return false;
+            }
+
+            setStatus('err', 'Gagal simpan: ' + pesan);
+            umumkanSimpan(false, 'Gagal kirim: ' + pesan +
+                (/GitHub 403/.test(pesan)
+                    ? ' — periksa token di Pengaturan (perlu izin tulis) atau tunggu beberapa menit'
+                    : ''));
             return false;
         }
     }

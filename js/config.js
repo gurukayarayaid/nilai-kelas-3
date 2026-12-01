@@ -13,6 +13,7 @@ window.APP_CONFIG = {
     teacherPassword: "alal",
     pollMs: 5000,          // interval cek data terbaru (murid & guru)
     saveMs: 700,           // tunda simpan agar tidak terlalu sering
+    minCommitMs: 10000,    // jarak minimal antar commit ke GitHub (hindari 403)
     fetchTimeoutMs: 6000   // batas waktu ambil data per sumber
 };
 
