@@ -18,7 +18,6 @@ const Store = (function () {
 
     let db = null;
     let dirty = false;
-    let timerSimpan = null;
     let timerPoll = null;
     let cbStatus = null;
     let cbRemote = null;
@@ -358,23 +357,22 @@ const Store = (function () {
         return true;
     }
 
-    /* Setiap simpanan = satu commit baru di GitHub. Kalau guru menekan Enter
-       cepat-cepat, commit datang tiap beberapa detik dan GitHub membalas 403
-       (batas laju). Jadi jarak antar commit diberi jeda minimal; perubahan
-       tetap tersimpan di perangkat saat itu juga dan dikirim menyusul. */
-    const JEDA_COMMIT = 10000;
-    let waktuKirimTerakhir = 0;
+    /* Satu sesi input = satu commit. Nilai tetap tersimpan di perangkat
+       seketika (ubah → localStorage); ke GitHub dikirim setelah JEDA_SESI
+       tanpa perubahan, saat halaman ditinggalkan, atau lewat tombol
+       "Kirim sekarang" di Pengaturan. Dengan begitu tidak ada puluhan
+       commit (dan puluhan build GitHub Pages) untuk satu sesi mengajar. */
+    const JEDA_SESI = 30000;
     let timerKirim = null;
     let cobaUlang = 0;
 
     function jadwalSimpan() {
-        clearTimeout(timerSimpan);
-        timerSimpan = setTimeout(simpan, cfg().saveMs || 700);
+        setStatus('busy', 'Tersimpan di perangkat — menunggu sesi selesai');
+        clearTimeout(timerKirim);
+        timerKirim = setTimeout(simpan, cfg().commitIdleMs || JEDA_SESI);
     }
 
     async function simpan() {
-        clearTimeout(timerSimpan);
-        timerSimpan = null;
         clearTimeout(timerKirim);
         timerKirim = null;
 
@@ -390,16 +388,8 @@ const Store = (function () {
             return false;
         }
 
-        const jeda = (cfg().minCommitMs || JEDA_COMMIT) - (Date.now() - waktuKirimTerakhir);
-        if (jeda > 0) {
-            setStatus('busy', 'Menunggu giliran simpan (' + Math.ceil(jeda / 1000) + ' dtk)...');
-            timerKirim = setTimeout(simpan, jeda);
-            return false;
-        }
-
         try {
             await tulisGitHub();
-            waktuKirimTerakhir = Date.now();
             cobaUlang = 0;
             dirty = false;
             try { localStorage.removeItem(LS_PENDING); } catch (e) {}
@@ -444,7 +434,7 @@ const Store = (function () {
     /* Kirim perubahan bila tab ditutup atau halaman ditinggalkan (usaha terakhir) */
     window.addEventListener('pagehide', function () {
         try {
-            clearTimeout(timerSimpan);
+            clearTimeout(timerKirim);
             if (localStorage.getItem(LS_PENDING) === '1' && repoSlug() && token()) simpan();
         } catch (e) {}
     });
@@ -455,7 +445,7 @@ const Store = (function () {
     document.addEventListener('visibilitychange', function () {
         try {
             if (document.visibilityState === 'hidden') {
-                clearTimeout(timerSimpan);
+                clearTimeout(timerKirim);
                 if (localStorage.getItem(LS_PENDING) === '1' && repoSlug() && token()) simpan();
             } else {
                 kirimTunda();

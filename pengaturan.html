@@ -60,6 +60,7 @@
         <button type="button" class="btn btn-primary" onclick="simpanToken()">💾 Simpan Token</button>
         <button type="button" class="btn btn-success" onclick="ujiKoneksi()">🔍 Uji Koneksi</button>
         <button type="button" class="btn btn-warning" onclick="Store.tarik(false);">🔄 Tarik Data Sekarang</button>
+        <button type="button" class="btn btn-success" onclick="kirimSekarang()">🚀 Kirim Sekarang</button>
         <button type="button" class="btn btn-danger" onclick="hapusToken()">Hapus Token</button>
     </div>
 
@@ -141,11 +142,11 @@
     </div>
 </div>
 
-<script src="js/config.js?v=e4e3c24abc"></script>
-<script src="js/util.js?v=e4e3c24abc"></script>
-<script src="js/store.js?v=e4e3c24abc"></script>
-<script src="js/auth.js?v=e4e3c24abc"></script>
-<script src="js/header.js?v=e4e3c24abc"></script>
+<script src="js/config.js?v=b69a401f2d"></script>
+<script src="js/util.js?v=b69a401f2d"></script>
+<script src="js/store.js?v=b69a401f2d"></script>
+<script src="js/auth.js?v=b69a401f2d"></script>
+<script src="js/header.js?v=b69a401f2d"></script>
 <script>
     let db;
 
@@ -276,6 +277,20 @@
         } catch (e) {
             notif('err', 'Gagal: ' + Util.esc(e.message));
         }
+    }
+
+    /* Kirim perubahan yang masih menunggu tanpa perlu menunggu 30 detik. */
+    async function kirimSekarang() {
+        if (!Store.adaTertunda()) {
+            notif('info', 'Tidak ada perubahan yang menunggu dikirim.');
+            return;
+        }
+        notif('info', 'Mengirim ke GitHub...');
+        const ok = await Store.simpanPaksa();
+        isiForm();
+        notif(ok ? 'ok' : 'err',
+            ok ? 'Data berhasil dikirim ke GitHub.'
+               : 'Gagal mengirim — lihat kotak "Pesan asli dari GitHub" di bawah.');
     }
 
     async function unggahLogo(inputId, tujuan) {
