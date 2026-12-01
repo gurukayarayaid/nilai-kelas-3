@@ -64,6 +64,16 @@
     </div>
 
     <div class="panduan" style="margin-top:18px;">
+        <strong>🩺 Pesan asli dari GitHub</strong>
+        <div style="font-size:12.5px; margin-top:6px; color:#475569;">
+            Kalau penyimpanan ditolak, teks balasan GitHub ditampilkan apa adanya di sini
+            (HTTP <b>403</b> = bisa batas laju <i>atau</i> izin token; HTTP <b>401</b> = token salah/kedaluwarsa).
+        </div>
+        <div id="isiGalat" style="margin-top:10px;">Memuat…</div>
+        <button type="button" class="btn btn-primary" style="margin-top:10px;" onclick="diagnosaGitHub()">🔎 Periksa Token &amp; Pesan GitHub</button>
+    </div>
+
+    <div class="panduan" style="margin-top:18px;">
         <strong>📘 Cara menyiapkan (sekali saja):</strong>
         <ol>
             <li>Buat repo baru di GitHub (mis. <code>nilai-kelas-3</code>) — boleh <b>Public</b> (murid bisa membaca) atau <b>Private</b>.</li>
@@ -131,11 +141,11 @@
     </div>
 </div>
 
-<script src="js/config.js?v=e46489d776"></script>
-<script src="js/util.js?v=e46489d776"></script>
-<script src="js/store.js?v=e46489d776"></script>
-<script src="js/auth.js?v=e46489d776"></script>
-<script src="js/header.js?v=e46489d776"></script>
+<script src="js/config.js?v=e4e3c24abc"></script>
+<script src="js/util.js?v=e4e3c24abc"></script>
+<script src="js/store.js?v=e4e3c24abc"></script>
+<script src="js/auth.js?v=e4e3c24abc"></script>
+<script src="js/header.js?v=e4e3c24abc"></script>
 <script>
     let db;
 
@@ -166,6 +176,54 @@
 
         document.getElementById('inputToken').value = Store.token();
         document.getElementById('inputRepo').value = Store.repoOverride();
+        renderGalatTerakhir();
+    }
+
+    /* ---------- diagnosa pesan GitHub ---------- */
+    const gayaPre = 'white-space:pre-wrap; word-break:break-word; background:#0f172a; color:#e2e8f0;' +
+        ' padding:10px; border-radius:6px; font-size:12px; margin:8px 0 0 0; max-height:220px; overflow:auto;';
+
+    function tampilGalat(html) {
+        document.getElementById('isiGalat').innerHTML = html;
+    }
+
+    function renderGalatTerakhir() {
+        const g = Store.galatTerakhir();
+        if (!g) {
+            tampilGalat('<span style="color:#166534;">Belum ada penolakan dari GitHub yang tercatat.</span>');
+            return;
+        }
+        tampilGalat(
+            '<div>Penolakan terakhir: <b>' + new Date(g.waktu).toLocaleString('id-ID') + '</b>' +
+            ' • HTTP <b>' + g.status + '</b> • <b style="color:#b91c1c;">' + Util.esc(Store.labelJenis(g.jenis)) + '</b></div>' +
+            '<pre style="' + gayaPre + '">' + Util.esc(g.teks) + '</pre>');
+    }
+
+    async function diagnosaGitHub() {
+        tampilGalat('Memeriksa…');
+        try {
+            const h = await Store.diagnosa();
+            let html = '<div style="font-size:12.5px; margin-bottom:8px;">Repo: <b>' + Util.esc(h.slug || '-') +
+                '</b> • Token: <b>' + (h.adaToken ? 'ada' : 'belum diisi') + '</b></div>';
+            h.langkah.forEach(l => {
+                html += '<div style="margin-bottom:12px;">' +
+                    '<div><b>' + Util.esc(l.nama) + '</b> — HTTP <b>' + (l.status || 'gagal') + '</b>' +
+                    (l.status ? ' • ' + Util.esc(Store.labelJenis(l.jenis)) : '') + '</div>' +
+                    (l.sisaBatas
+                        ? '<div style="font-size:12px;">Sisa batas laju: ' + Util.esc(l.sisaBatas) + ' / ' + Util.esc(l.batas || '?') +
+                          (l.tunggu ? ' • retry-after: ' + Util.esc(l.tunggu) + ' dtk' : '') + '</div>'
+                        : '') +
+                    '<pre style="' + gayaPre + '">' + Util.esc(l.pesan) + '</pre></div>';
+            });
+            if (h.izinTulis === false) {
+                html += '<div style="color:#b91c1c; font-weight:bold;">Kesimpulan: token TIDAK punya izin tulis — setel Permissions → Contents = Read and write.</div>';
+            } else if (h.izinTulis === true) {
+                html += '<div style="color:#166534; font-weight:bold;">Kesimpulan: token punya izin tulis ke repo ini, jadi kegagalan sebelumnya bukan soal izin.</div>';
+            }
+            tampilGalat(html);
+        } catch (e) {
+            tampilGalat('<span style="color:#b91c1c;">Gagal memeriksa: ' + Util.esc(e.message) + '</span>');
+        }
     }
 
     async function simpanCetak(e) {

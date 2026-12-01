@@ -14,6 +14,7 @@ const Store = (function () {
     const LS_TOKEN = 'nilai_github_token';
     const LS_REPO = 'nilai_repo_override';
     const LS_PENDING = 'nilai_pending';
+    const LS_ERR = 'nilai_galat_terakhir';
 
     let db = null;
     let dirty = false;
@@ -267,6 +268,60 @@ const Store = (function () {
         }
     }
 
+    /* ---------- pesan asli dari GitHub ---------- */
+    /* Membedakan sebab penolakan GitHub, supaya aplikasi tidak salah
+       menyimpulkan: batas laju bukan masalah token, dan sebaliknya. */
+    function jenisGalat(status, teks) {
+        const t = String(teks || '').toLowerCase();
+        if (/secondary rate limit|rate limit|abuse detection|too many requests/.test(t)) return 'laju';
+        if (/bad credentials|requires authentication|invalid token/.test(t)) return 'token-salah';
+        if (/resource not accessible|not accessible by personal access token|must have (admin|push|write) access/.test(t)) return 'izin';
+        if (status === 429) return 'laju';
+        if (status === 401) return 'token-salah';
+        if (status === 403) return 'lain';
+        if (status >= 500) return 'server';
+        return 'lain';
+    }
+
+    function labelJenis(jenis) {
+        return {
+            'laju': 'Batas laju GitHub (bukan masalah token)',
+            'izin': 'Token tidak punya izin tulis ke repo',
+            'token-salah': 'Token salah / kedaluwarsa',
+            'server': 'Gangguan di server GitHub',
+            'jaringan': 'Koneksi ke GitHub terputus',
+            'lain': 'Sebab lain (lihat pesan asli)'
+        }[jenis] || 'Sebab lain (lihat pesan asli)';
+    }
+
+    function galatHttp(res, teks) {
+        const e = new Error('GitHub ' + res.status + ' — ' + String(teks).slice(0, 300));
+        e.status = res.status;
+        e.teks = String(teks);
+        e.retryAfter = res.headers.get('retry-after');
+        return e;
+    }
+
+    /* Simpan penolakan terakhir beserta teks aslinya, supaya bisa dibaca
+       di halaman Pengaturan walaupun halaman sudah dimuat ulang. */
+    function catatGalat(status, teks) {
+        const isi = {
+            waktu: Date.now(),
+            status: Number(status) || 0,
+            teks: String(teks || '').slice(0, 1200),
+            jenis: jenisGalat(status, teks)
+        };
+        try { localStorage.setItem(LS_ERR, JSON.stringify(isi)); } catch (e) {}
+        return isi;
+    }
+
+    function galatTerakhir() {
+        try {
+            const t = localStorage.getItem(LS_ERR);
+            return t ? JSON.parse(t) : null;
+        } catch (e) { return null; }
+    }
+
     /* ---------- simpan ke GitHub ---------- */
     async function tulisGitHub() {
         const slug = repoSlug();
@@ -280,7 +335,12 @@ const Store = (function () {
                 cache: 'no-store'
             });
             if (res.ok) sha = (await res.json()).sha;
-        } catch (e) { /* biarkan, sha tetap null */ }
+            else if (res.status === 401 || res.status === 403 || res.status === 429) {
+                /* Token / batas laju bermasalah: laporkan pesan aslinya lebih
+                   dulu, jangan lanjut ke PUT yang pasti gagal juga. */
+                throw galatHttp(res, await res.text());
+            }
+        } catch (e) { if (e && e.status) throw e; }
 
         const body = {
             message: 'perbarui data nilai ' + new Date().toISOString(),
@@ -294,10 +354,7 @@ const Store = (function () {
             headers: { 'Authorization': 'token ' + tk, 'Content-Type': 'application/json' },
             body: JSON.stringify(body)
         });
-        if (!res.ok) {
-            const teks = await res.text();
-            throw new Error('GitHub ' + res.status + ' — ' + teks.slice(0, 160));
-        }
+        if (!res.ok) throw galatHttp(res, await res.text());
         return true;
     }
 
@@ -353,11 +410,16 @@ const Store = (function () {
         } catch (e) {
             dirty = false;
             const pesan = String((e && e.message) || e);
+            const status = (e && e.status) || 0;
+            const teks = (e && e.teks) || pesan;
+            const jenis = status ? jenisGalat(status, teks) : 'jaringan';
+            if (status) catatGalat(status, teks);
 
-            /* 403/429/5xx umumnya sementara (batas laju GitHub). Coba lagi
-               otomatis dengan jeda makin panjang; data tetap aman di
-               localStorage dan penanda "belum terkirim" tidak dilepas. */
-            if (/GitHub (403|429|5[0-9][0-9])/.test(pesan) && cobaUlang < 4) {
+            /* Hanya gangguan sementara yang dicoba ulang otomatis (batas laju,
+               server, jaringan). Kalau tokennya yang salah/tanpa izin,
+               mengulang tidak menolong — langsung tampilkan sebabnya. */
+            const sementara = jenis === 'laju' || jenis === 'server' || jenis === 'jaringan';
+            if (sementara && cobaUlang < 4) {
                 cobaUlang++;
                 const tunda = 15000 * cobaUlang;
                 setStatus('busy', 'GitHub menolak sementara — dicoba lagi dalam ' + (tunda / 1000) + ' dtk');
@@ -365,11 +427,16 @@ const Store = (function () {
                 return false;
             }
 
+            const saran = {
+                'laju': ' — batas laju GitHub, tunggu beberapa menit lalu simpan lagi',
+                'izin': ' — token tidak punya izin tulis (Contents: Read and write)',
+                'token-salah': ' — token salah atau kedaluwarsa, buat token baru di GitHub',
+                'server': ' — gangguan di server GitHub, coba lagi nanti',
+                'jaringan': ' — koneksi ke GitHub terputus'
+            }[jenis] || '';
             setStatus('err', 'Gagal simpan: ' + pesan);
-            umumkanSimpan(false, 'Gagal kirim: ' + pesan +
-                (/GitHub 403/.test(pesan)
-                    ? ' — periksa token di Pengaturan (perlu izin tulis) atau tunggu beberapa menit'
-                    : ''));
+            umumkanSimpan(false, 'Gagal kirim: ' + pesan + saran +
+                ' (pesan asli GitHub bisa dilihat di halaman Pengaturan)');
             return false;
         }
     }
@@ -400,6 +467,64 @@ const Store = (function () {
     window.addEventListener('online', function () {
         try { kirimTunda(); tarik(true); } catch (e) {}
     });
+
+    /* ---------- diagnosa: tampilkan jawaban asli GitHub ---------- */
+    /* Tidak menulis apa pun ke repo. Dipakai halaman Pengaturan untuk
+       membuktikan sebab penolakan: batas laju, izin token, atau lainnya. */
+    async function diagnosa() {
+        const slug = repoSlug();
+        const tk = token();
+        const langkah = [];
+
+        if (!slug) {
+            return {
+                slug: '', adaToken: !!tk, izinTulis: null, langkah: [{
+                    nama: 'Repo', status: 0, jenis: 'lain',
+                    pesan: 'Kode repo belum diatur, jadi tidak ada yang bisa diperiksa.'
+                }], galatTerakhir: galatTerakhir()
+            };
+        }
+
+        async function periksa(nama, url) {
+            const kepala = { 'Accept': 'application/vnd.github+json' };
+            if (tk) kepala['Authorization'] = 'token ' + tk;
+            let res, teks;
+            try {
+                res = await fetch(url, { headers: kepala, cache: 'no-store' });
+                teks = await res.text();
+            } catch (e) {
+                langkah.push({
+                    nama: nama, status: 0, jenis: 'jaringan',
+                    pesan: 'Tidak bisa menghubungi GitHub: ' + ((e && e.message) || e)
+                });
+                return null;
+            }
+            let isi = null;
+            try { isi = JSON.parse(teks); } catch (e) {}
+            langkah.push({
+                nama: nama,
+                status: res.status,
+                pesan: teks.slice(0, 600),
+                sisaBatas: res.headers.get('x-ratelimit-remaining'),
+                batas: res.headers.get('x-ratelimit-limit'),
+                tunggu: res.headers.get('retry-after'),
+                jenis: jenisGalat(res.status, teks)
+            });
+            return isi;
+        }
+
+        const repo = await periksa('Akses repo (izin token)', 'https://api.github.com/repos/' + slug);
+        await periksa('Baca ' + cfg().path, apiUrl() + '?ref=' + encodeURIComponent(cfg().branch));
+
+        const izin = repo && repo.permissions ? repo.permissions : null;
+        return {
+            slug: slug,
+            adaToken: !!tk,
+            izinTulis: izin ? !!izin.push : null,
+            langkah: langkah,
+            galatTerakhir: galatTerakhir()
+        };
+    }
 
     /* ---------- API publik ---------- */
     return {
@@ -438,6 +563,9 @@ const Store = (function () {
         simpanPaksa: simpan,
         kirimTunda,
         tarik,
+        diagnosa,
+        galatTerakhir,
+        labelJenis,
         refresh() { return tarik(false); },
         adaTertunda() {
             try { return localStorage.getItem(LS_PENDING) === '1'; } catch (e) { return false; }
