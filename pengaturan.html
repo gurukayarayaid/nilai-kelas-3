@@ -72,6 +72,7 @@
         </div>
         <div id="isiGalat" style="margin-top:10px;">Memuat…</div>
         <button type="button" class="btn btn-primary" style="margin-top:10px;" onclick="diagnosaGitHub()">🔎 Periksa Token &amp; Pesan GitHub</button>
+        <button type="button" class="btn btn-success" style="margin-top:10px;" onclick="salinHasil()">📋 Salin hasil</button>
     </div>
 
     <div class="panduan" style="margin-top:18px;">
@@ -184,6 +185,9 @@
     const gayaPre = 'white-space:pre-wrap; word-break:break-word; background:#0f172a; color:#e2e8f0;' +
         ' padding:10px; border-radius:6px; font-size:12px; margin:8px 0 0 0; max-height:220px; overflow:auto;';
 
+    /* Teks polos yang sedang tampil di panel — dipakai tombol "Salin hasil" */
+    let teksSalin = '';
+
     function tampilGalat(html) {
         document.getElementById('isiGalat').innerHTML = html;
     }
@@ -191,13 +195,54 @@
     function renderGalatTerakhir() {
         const g = Store.galatTerakhir();
         if (!g) {
+            teksSalin = '';
             tampilGalat('<span style="color:#166534;">Belum ada penolakan dari GitHub yang tercatat.</span>');
             return;
         }
+        const waktu = new Date(g.waktu).toLocaleString('id-ID');
+        const jenis = Store.labelJenis(g.jenis);
+        teksSalin = 'Penolakan terakhir dari GitHub\n'
+            + 'Waktu: ' + waktu + '\n'
+            + 'HTTP: ' + g.status + '\n'
+            + 'Jenis: ' + jenis + '\n'
+            + 'Pesan asli:\n' + g.teks + '\n';
         tampilGalat(
-            '<div>Penolakan terakhir: <b>' + new Date(g.waktu).toLocaleString('id-ID') + '</b>' +
-            ' • HTTP <b>' + g.status + '</b> • <b style="color:#b91c1c;">' + Util.esc(Store.labelJenis(g.jenis)) + '</b></div>' +
+            '<div>Penolakan terakhir: <b>' + waktu + '</b>' +
+            ' • HTTP <b>' + g.status + '</b> • <b style="color:#b91c1c;">' + Util.esc(jenis) + '</b></div>' +
             '<pre style="' + gayaPre + '">' + Util.esc(g.teks) + '</pre>');
+    }
+
+    /* Salin hasil diagnosa (status HTTP, sisa batas laju, teks asli GitHub)
+       ke papan klip supaya mudah dikirim ke pengembang. */
+    function salinHasil() {
+        if (!teksSalin) {
+            notif('info', 'Belum ada hasil untuk disalin — klik "Periksa Token & Pesan GitHub" dulu.');
+            return;
+        }
+        const beres = ok => notif(ok ? 'ok' : 'err',
+            ok ? 'Hasil diagnosa disalin ke papan klip.'
+               : 'Gagal menyalin otomatis — pilih teks di kotak lalu salin manual.');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(teksSalin).then(() => beres(true), () => beres(salinManual()));
+        } else {
+            beres(salinManual());
+        }
+    }
+
+    function salinManual() {
+        try {
+            const ta = document.createElement('textarea');
+            ta.value = teksSalin;
+            ta.style.position = 'fixed';
+            ta.style.top = '-1000px';
+            document.body.appendChild(ta);
+            ta.select();
+            const ok = document.execCommand('copy');
+            document.body.removeChild(ta);
+            return !!ok;
+        } catch (e) {
+            return false;
+        }
     }
 
     async function diagnosaGitHub() {
@@ -206,21 +251,34 @@
             const h = await Store.diagnosa();
             let html = '<div style="font-size:12.5px; margin-bottom:8px;">Repo: <b>' + Util.esc(h.slug || '-') +
                 '</b> • Token: <b>' + (h.adaToken ? 'ada' : 'belum diisi') + '</b></div>';
-            h.langkah.forEach(l => {
+            let teks = 'Diagnosa GitHub — ' + new Date().toLocaleString('id-ID') + '\n'
+                + 'Repo: ' + (h.slug || '-') + '\n'
+                + 'Token: ' + (h.adaToken ? 'ada' : 'belum diisi') + '\n';
+            h.langkah.forEach((l, i) => {
+                const laju = l.sisaBatas
+                    ? 'Sisa batas laju: ' + l.sisaBatas + ' / ' + (l.batas || '?')
+                      + (l.tunggu ? ' (retry-after: ' + l.tunggu + ' dtk)' : '')
+                    : 'Sisa batas laju: -';
                 html += '<div style="margin-bottom:12px;">' +
                     '<div><b>' + Util.esc(l.nama) + '</b> — HTTP <b>' + (l.status || 'gagal') + '</b>' +
-                    (l.status ? ' • ' + Util.esc(Store.labelJenis(l.jenis)) : '') + '</div>' +
+                    (l.status >= 400 ? ' • ' + Util.esc(Store.labelJenis(l.jenis)) : '') + '</div>' +
                     (l.sisaBatas
-                        ? '<div style="font-size:12px;">Sisa batas laju: ' + Util.esc(l.sisaBatas) + ' / ' + Util.esc(l.batas || '?') +
-                          (l.tunggu ? ' • retry-after: ' + Util.esc(l.tunggu) + ' dtk' : '') + '</div>'
+                        ? '<div style="font-size:12px;">' + Util.esc(laju) + '</div>'
                         : '') +
                     '<pre style="' + gayaPre + '">' + Util.esc(l.pesan) + '</pre></div>';
+                teks += '\n' + (i + 1) + '. ' + l.nama + ' — HTTP ' + (l.status || 'gagal')
+                    + (l.status >= 400 ? ' — ' + Store.labelJenis(l.jenis) : '') + '\n'
+                    + laju + '\n'
+                    + 'Pesan asli:\n' + l.pesan + '\n';
             });
             if (h.izinTulis === false) {
                 html += '<div style="color:#b91c1c; font-weight:bold;">Kesimpulan: token TIDAK punya izin tulis — setel Permissions → Contents = Read and write.</div>';
+                teks += '\nKesimpulan: token TIDAK punya izin tulis (Contents: Read and write).\n';
             } else if (h.izinTulis === true) {
                 html += '<div style="color:#166534; font-weight:bold;">Kesimpulan: token punya izin tulis ke repo ini, jadi kegagalan sebelumnya bukan soal izin.</div>';
+                teks += '\nKesimpulan: token punya izin tulis ke repo ini.\n';
             }
+            teksSalin = teks;
             tampilGalat(html);
         } catch (e) {
             tampilGalat('<span style="color:#b91c1c;">Gagal memeriksa: ' + Util.esc(e.message) + '</span>');
