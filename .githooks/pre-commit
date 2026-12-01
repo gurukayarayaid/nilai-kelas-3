@@ -1,0 +1,18 @@
+#!/bin/sh
+# Perbarui ?v= pada tautan file JS setiap kali commit, supaya versi
+# tidak lupa dinaikkan setelah kode berubah.
+#
+# Aktifkan sekali per komputer (dari akar repo):
+#     git config core.hooksPath .githooks
+
+root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+
+if command -v node >/dev/null 2>&1; then
+    node "$root/tools/versi-js.js" || exit 1
+    # Ikutkan halaman yang versinya baru berubah ke commit ini.
+    git add -u -- '*.html'
+else
+    echo "peringatan: node tidak ditemukan — versi JS tidak diperbarui" >&2
+fi
+
+exit 0
