@@ -45,6 +45,12 @@
 
     <div class="status-lokasi" id="statusRepo"></div>
 
+    <div class="panduan" style="margin-top:14px;">
+        <strong>⚖️ Data perangkat ini vs data/db.json di GitHub</strong>
+        <div id="isiBanding" style="margin-top:8px; font-size:13px;">Memuat…</div>
+        <button type="button" class="btn btn-primary" style="margin-top:10px;" onclick="bandingData()">🔄 Bandingkan dengan GitHub</button>
+    </div>
+
     <div class="grid-2" style="margin-top:14px;">
         <div class="form-group">
             <label>Personal Access Token (hanya tersimpan di browser ini)</label>
@@ -143,11 +149,11 @@
     </div>
 </div>
 
-<script src="js/config.js?v=3f4fc0a42f"></script>
-<script src="js/util.js?v=3f4fc0a42f"></script>
-<script src="js/store.js?v=3f4fc0a42f"></script>
-<script src="js/auth.js?v=3f4fc0a42f"></script>
-<script src="js/header.js?v=3f4fc0a42f"></script>
+<script src="js/config.js?v=16f8c897a2"></script>
+<script src="js/util.js?v=16f8c897a2"></script>
+<script src="js/store.js?v=16f8c897a2"></script>
+<script src="js/auth.js?v=16f8c897a2"></script>
+<script src="js/header.js?v=16f8c897a2"></script>
 <script>
     let db;
 
@@ -345,6 +351,64 @@
         }
     }
 
+    /* ---------- perbandingan data perangkat vs GitHub ---------- */
+    function waktuRingkas(ms) {
+        if (!ms) return 'belum ada';
+        return new Date(ms).toLocaleString('id-ID', {
+            timeZone: 'Asia/Jakarta', day: '2-digit', month: 'short',
+            year: 'numeric', hour: '2-digit', minute: '2-digit'
+        }) + ' WIB';
+    }
+
+    async function bandingData() {
+        const wadah = document.getElementById('isiBanding');
+        wadah.innerHTML = '<span style="color:#64748b;">Membaca data/db.json dari GitHub…</span>';
+        let h;
+        try { h = await Store.bandingkan(); }
+        catch (e) {
+            wadah.innerHTML = '<span style="color:#b91c1c;">Gagal membandingkan: ' + Util.esc(e.message) + '</span>';
+            return;
+        }
+
+        const baris = (label, s) => '<tr>' +
+            '<td style="padding:4px 6px; border-bottom:1px solid #e2e8f0;">' + label + '</td>' +
+            '<td style="padding:4px 6px; border-bottom:1px solid #e2e8f0;">' + (s ? Util.esc(waktuRingkas(s.updatedAt)) : '—') + '</td>' +
+            '<td style="padding:4px 6px; border-bottom:1px solid #e2e8f0; text-align:center;">' + (s ? s.murid : '—') + '</td>' +
+            '<td style="padding:4px 6px; border-bottom:1px solid #e2e8f0; text-align:center;">' + (s ? s.nilai : '—') + '</td>' +
+            '</tr>';
+
+        let kesimpulan;
+        if (!h.remote) {
+            kesimpulan = '<div style="color:#b91c1c; margin-top:8px;">✗ GitHub tidak bisa dibaca: ' +
+                Util.esc(h.pesan) + '</div>';
+        } else if (h.beda > 0) {
+            kesimpulan = '<div style="color:#b91c1c; font-weight:bold; margin-top:8px;">⚠️ ' + h.beda +
+                ' sel nilai di perangkat ini berbeda dari GitHub (belum terkirim) — klik 🚀 Kirim Sekarang.</div>';
+        } else if (h.remote.updatedAt > h.lokal.updatedAt) {
+            kesimpulan = '<div style="color:#b45309; font-weight:bold; margin-top:8px;">' +
+                'GitHub lebih baru — klik 🔄 Tarik Data Sekarang untuk menyamakan.</div>';
+        } else {
+            kesimpulan = '<div style="color:#166534; font-weight:bold; margin-top:8px;">' +
+                '✓ Sama — semua nilai di perangkat ini sudah terkirim ke GitHub.</div>';
+        }
+
+        const catatan = (h.remote && h.lokal.nilai !== h.remote.nilai)
+            ? 'Baris nilai: perangkat ' + h.lokal.nilai + ', GitHub ' + h.remote.nilai + '.'
+            : '';
+
+        wadah.innerHTML =
+            '<table style="width:100%; border-collapse:collapse;">' +
+            '<tr style="background:#f1f5f9;">' +
+            '<th style="text-align:left; padding:4px 6px; font-size:12px;">Sumber</th>' +
+            '<th style="text-align:left; padding:4px 6px; font-size:12px;">Terakhir diperbarui</th>' +
+            '<th style="padding:4px 6px; font-size:12px;">Murid</th>' +
+            '<th style="padding:4px 6px; font-size:12px;">Nilai</th></tr>' +
+            baris('💻 Perangkat ini', h.lokal) +
+            baris('☁️ GitHub (data/db.json)', h.remote) +
+            '</table>' + kesimpulan +
+            (catatan ? '<div style="font-size:11.5px; color:#64748b; margin-top:6px;">' + Util.esc(catatan) + '</div>' : '');
+    }
+
     /* Kirim perubahan yang masih menunggu tanpa perlu menunggu 30 detik. */
     async function kirimSekarang() {
         if (!Store.adaTertunda()) {
@@ -357,6 +421,7 @@
         notif(ok ? 'ok' : 'err',
             ok ? 'Data berhasil dikirim ke GitHub.'
                : 'Gagal mengirim — lihat kotak "Pesan asli dari GitHub" di bawah.');
+        bandingData();
     }
 
     async function unggahLogo(inputId, tujuan) {
@@ -410,6 +475,7 @@
         if (!Header.init('pengaturan')) return;
         db = await Store.init();
         isiForm();
+        bandingData();
 
         Store.onRemote(d => { db = d; isiForm(); });
         Store.mulaiPolling();

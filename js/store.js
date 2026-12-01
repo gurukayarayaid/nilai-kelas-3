@@ -539,6 +539,57 @@ const Store = (function () {
         };
     }
 
+    /* ---------- perbandingan perangkat vs GitHub ---------- */
+    /* Dipakai halaman Pengaturan supaya guru langsung tahu apakah nilai di
+       perangkatnya sudah sama dengan data/db.json di GitHub. */
+    function ringkasData(d) {
+        return {
+            updatedAt: +(d && d.updatedAt) || 0,
+            murid: (d && d.students) ? d.students.length : 0,
+            nilai: (d && d.grades) ? d.grades.length : 0
+        };
+    }
+
+    function petaNilai(d) {
+        const m = {};
+        (d && d.grades ? d.grades : []).forEach(g => {
+            m[g.student_id + '|' + g.subject + '|' + g.semester] = g;
+        });
+        return m;
+    }
+
+    /* Jumlah sel nilai yang isinya berbeda (termasuk yang hanya ada di satu sisi) */
+    function hitungBedaSel(a, b) {
+        const ka = petaNilai(a), kb = petaNilai(b);
+        const kunci = Object.keys(ka).concat(Object.keys(kb).filter(k => !(k in ka)));
+        const abaikan = { student_id: 1, subject: 1, semester: 1 };
+        let beda = 0;
+        kunci.forEach(k => {
+            const x = ka[k] || {}, y = kb[k] || {};
+            const medan = {};
+            Object.keys(x).concat(Object.keys(y)).forEach(f => {
+                if (!abaikan[f]) medan[f] = 1;
+            });
+            Object.keys(medan).forEach(f => {
+                if ((+x[f] || 0) !== (+y[f] || 0)) beda++;
+            });
+        });
+        return beda;
+    }
+
+    async function bandingkan() {
+        const lokal = ringkasData(db);
+        let remote = null, beda = null, pesan = '';
+        try {
+            const r = await ambilGitHub();
+            remote = ringkasData(r.data);
+            beda = hitungBedaSel(db, r.data);
+        } catch (e) {
+            pesan = String((e && e.message) || e);
+        }
+        return { lokal: lokal, remote: remote, beda: beda, pesan: pesan };
+    }
+
     /* ---------- API publik ---------- */
     return {
         async init() {
@@ -577,6 +628,7 @@ const Store = (function () {
         kirimTunda,
         tarik,
         diagnosa,
+        bandingkan,
         galatTerakhir,
         labelJenis,
         refresh() { return tarik(false); },
