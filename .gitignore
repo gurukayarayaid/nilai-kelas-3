@@ -15,6 +15,10 @@ uploads/
 *.sqbpro
 desktop.ini
 
+# --- Catatan sinkronisasi lokal (dibuat otomatis oleh aplikasi) ---
+data/.sinkron.json
+data/db.json.tmp
+
 # --- Data & dokumen lokal yang tidak boleh ikut terbuka publik ---
 *.csv
 NAMA_MURID.txt
