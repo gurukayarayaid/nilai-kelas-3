@@ -212,6 +212,7 @@ const Store = (function () {
        (mis. simpanan yang tadi gagal karena token bermasalah). */
     async function kirimTunda() {
         if (dirty) return false;
+        if (timerKirim) return false;      /* sesi input masih berjalan — tunggu jeda sesi */
         if (localStorage.getItem(LS_PENDING) !== '1') return false;
         if (!repoSlug() || !token()) return false;
         try { return !!(await simpan()); } catch (e) { return false; }
