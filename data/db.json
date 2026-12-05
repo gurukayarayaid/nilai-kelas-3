@@ -1,5 +1,5 @@
 {
-  "updatedAt": 1796435951265,
+  "updatedAt": 1796441626661,
   "config": {
     "gunakan_kop": "ya",
     "logo_kiri": "assets/logo_kiri_1785291736.png",
@@ -194,7 +194,7 @@
       "ph3": 0,
       "ph4": 0,
       "ats": 90,
-      "aas": 70
+      "aas": 81
     },
     {
       "student_id": 2,
@@ -249,7 +249,7 @@
       "ph3": 0,
       "ph4": 0,
       "ats": 95,
-      "aas": 78
+      "aas": 81
     },
     {
       "student_id": 3,
@@ -304,7 +304,7 @@
       "ph3": 0,
       "ph4": 0,
       "ats": 80,
-      "aas": 80
+      "aas": 82
     },
     {
       "student_id": 4,
@@ -359,7 +359,7 @@
       "ph3": 0,
       "ph4": 0,
       "ats": 93,
-      "aas": 80
+      "aas": 82
     },
     {
       "student_id": 5,
@@ -634,7 +634,7 @@
       "ph3": 0,
       "ph4": 0,
       "ats": 90,
-      "aas": 70
+      "aas": 81
     },
     {
       "student_id": 10,
@@ -799,7 +799,7 @@
       "ph3": 0,
       "ph4": 0,
       "ats": 95,
-      "aas": 78
+      "aas": 81
     },
     {
       "student_id": 13,
@@ -854,7 +854,7 @@
       "ph3": 0,
       "ph4": 0,
       "ats": 95,
-      "aas": 75
+      "aas": 81
     },
     {
       "student_id": 14,
@@ -1129,7 +1129,7 @@
       "ph3": 0,
       "ph4": 0,
       "ats": 90,
-      "aas": 73
+      "aas": 81
     },
     {
       "student_id": 19,
@@ -1184,7 +1184,7 @@
       "ph3": 0,
       "ph4": 0,
       "ats": 93,
-      "aas": 80
+      "aas": 82
     },
     {
       "student_id": 20,
@@ -1294,7 +1294,7 @@
       "ph3": 0,
       "ph4": 0,
       "ats": 90,
-      "aas": 70
+      "aas": 81
     },
     {
       "student_id": 22,
