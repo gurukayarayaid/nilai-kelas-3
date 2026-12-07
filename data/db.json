@@ -1,5 +1,5 @@
 {
-  "updatedAt": 1796612860019,
+  "updatedAt": 1796616467456,
   "config": {
     "gunakan_kop": "ya",
     "logo_kiri": "assets/logo_kiri_1785291736.png",
@@ -1371,7 +1371,7 @@
       "ph3": 0,
       "ph4": 0,
       "ats": 83,
-      "aas": 80
+      "aas": 82
     },
     {
       "student_id": 4,
@@ -1536,7 +1536,7 @@
       "ph3": 0,
       "ph4": 0,
       "ats": 85,
-      "aas": 78
+      "aas": 81
     },
     {
       "student_id": 19,
