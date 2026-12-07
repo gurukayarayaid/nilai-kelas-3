@@ -114,6 +114,9 @@
         const baris = murid.map((s, i) => {
             const g = Util.nilai(db, s.id, subject, semester);
             const na = Util.hitungNA(g);
+            /* AAS 80 ke bawah (dan sudah ada nilainya) diberi blok merah */
+            const aas = g ? (+g.aas || 0) : 0;
+            const kelasAas = (aas > 0 && aas <= 80) ? ' class="aas-rendah"' : '';
             return `<tr>
                 <td>${i + 1}</td>
                 <td class="nama-murid">${Util.esc(s.name)}</td>
@@ -122,7 +125,7 @@
                 <td>${Util.tampilNilai(g && g.ph3)}</td>
                 <td>${Util.tampilNilai(g && g.ph4)}</td>
                 <td>${Util.tampilNilai(g && g.ats)}</td>
-                <td>${Util.tampilNilai(g && g.aas)}</td>
+                <td${kelasAas}>${Util.tampilNilai(g && g.aas)}</td>
                 <td class="col-na">${na > 0 ? Math.round(na) : 0}</td>
             </tr>`;
         }).join('');

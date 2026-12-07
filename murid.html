@@ -102,6 +102,9 @@
             const g = Util.nilai(db, murid.id, m, semester);
             const na = Util.hitungNA(g);
             if (na > 0) { totalNA += na; jumlahNA++; }
+            /* AAS 80 ke bawah (dan sudah ada nilainya) diberi blok merah */
+            const aas = g ? (+g.aas || 0) : 0;
+            const kelasAas = (aas > 0 && aas <= 80) ? ' class="aas-rendah"' : '';
             return `<tr>
                 <td class="nama-mapel">${Util.esc(m)}</td>
                 <td>${Util.tampilNilai(g && g.ph1)}</td>
@@ -109,7 +112,7 @@
                 <td>${Util.tampilNilai(g && g.ph3)}</td>
                 <td>${Util.tampilNilai(g && g.ph4)}</td>
                 <td>${Util.tampilNilai(g && g.ats)}</td>
-                <td>${Util.tampilNilai(g && g.aas)}</td>
+                <td${kelasAas}>${Util.tampilNilai(g && g.aas)}</td>
                 <td class="col-na">${na > 0 ? Math.round(na) : '-'}</td>
             </tr>`;
         }).join('');

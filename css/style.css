@@ -38,6 +38,15 @@ tr:nth-child(even) { background-color: #f8f9fa; }
 .alert-err { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
 .alert-info { background: #fff3cd; color: #856404; border: 1px solid #ffe8a1; }
 
+/* Nilai AAS rendah (80 ke bawah) — sel diblok merah */
+td.aas-rendah {
+    background-color: #dc3545 !important;
+    color: #fff !important;
+    font-weight: bold;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+}
+
 @media print {
     .nav-container, .btn, form, .no-print { display: none !important; }
     body { background: white; padding: 0; }
